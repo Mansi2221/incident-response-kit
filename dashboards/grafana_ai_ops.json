@@ -1,0 +1,92 @@
+{
+  "dashboard": {
+    "title": "AI Ops — Production Monitoring",
+    "uid": "ai-ops-prod",
+    "timezone": "utc",
+    "refresh": "30s",
+    "time": {"from": "now-6h", "to": "now"},
+    "panels": [
+      {
+        "id": 1,
+        "title": "Inference Latency (p50 / p95 / p99)",
+        "type": "timeseries",
+        "gridPos": {"h": 8, "w": 12, "x": 0, "y": 0},
+        "targets": [
+          {"expr": "histogram_quantile(0.5, rate(inference_duration_seconds_bucket[5m]))", "legendFormat": "p50"},
+          {"expr": "histogram_quantile(0.95, rate(inference_duration_seconds_bucket[5m]))", "legendFormat": "p95"},
+          {"expr": "histogram_quantile(0.99, rate(inference_duration_seconds_bucket[5m]))", "legendFormat": "p99"}
+        ],
+        "fieldConfig": {"defaults": {"unit": "s", "thresholds": {"steps": [{"color": "green", "value": null}, {"color": "yellow", "value": 2}, {"color": "red", "value": 5}]}}}
+      },
+      {
+        "id": 2,
+        "title": "Error Rate by Service",
+        "type": "timeseries",
+        "gridPos": {"h": 8, "w": 12, "x": 12, "y": 0},
+        "targets": [
+          {"expr": "sum(rate(http_requests_total{status=~\"5..\"}[5m])) by (service) / sum(rate(http_requests_total[5m])) by (service)", "legendFormat": "{{service}}"}
+        ],
+        "fieldConfig": {"defaults": {"unit": "percentunit", "max": 1, "thresholds": {"steps": [{"color": "green", "value": null}, {"color": "yellow", "value": 0.01}, {"color": "red", "value": 0.05}]}}}
+      },
+      {
+        "id": 3,
+        "title": "Token Usage per Customer",
+        "type": "timeseries",
+        "gridPos": {"h": 8, "w": 12, "x": 0, "y": 8},
+        "targets": [
+          {"expr": "sum(rate(llm_tokens_total[5m])) by (customer_id, token_type)", "legendFormat": "{{customer_id}} — {{token_type}}"}
+        ],
+        "fieldConfig": {"defaults": {"unit": "short"}}
+      },
+      {
+        "id": 4,
+        "title": "Estimated Cost ($/hr)",
+        "type": "stat",
+        "gridPos": {"h": 8, "w": 6, "x": 12, "y": 8},
+        "targets": [
+          {"expr": "sum(rate(llm_cost_dollars_total[1h]))", "legendFormat": "Cost/hr"}
+        ],
+        "fieldConfig": {"defaults": {"unit": "currencyUSD", "thresholds": {"steps": [{"color": "green", "value": null}, {"color": "yellow", "value": 50}, {"color": "red", "value": 200}]}}}
+      },
+      {
+        "id": 5,
+        "title": "Model Drift Score",
+        "type": "gauge",
+        "gridPos": {"h": 8, "w": 6, "x": 18, "y": 8},
+        "targets": [
+          {"expr": "model_drift_psi_score", "legendFormat": "PSI"}
+        ],
+        "fieldConfig": {"defaults": {"min": 0, "max": 1, "thresholds": {"steps": [{"color": "green", "value": null}, {"color": "yellow", "value": 0.1}, {"color": "red", "value": 0.2}]}}}
+      },
+      {
+        "id": 6,
+        "title": "Pipeline Freshness (minutes since last index)",
+        "type": "timeseries",
+        "gridPos": {"h": 8, "w": 12, "x": 0, "y": 16},
+        "targets": [
+          {"expr": "(time() - vector_store_last_indexed_timestamp) / 60", "legendFormat": "{{customer_id}}"}
+        ],
+        "fieldConfig": {"defaults": {"unit": "m", "thresholds": {"steps": [{"color": "green", "value": null}, {"color": "yellow", "value": 60}, {"color": "red", "value": 180}]}}}
+      },
+      {
+        "id": 7,
+        "title": "Dead Letter Queue Depth",
+        "type": "timeseries",
+        "gridPos": {"h": 8, "w": 12, "x": 12, "y": 16},
+        "targets": [
+          {"expr": "dlq_message_count", "legendFormat": "{{queue_name}}"}
+        ],
+        "fieldConfig": {"defaults": {"unit": "short", "thresholds": {"steps": [{"color": "green", "value": null}, {"color": "yellow", "value": 10}, {"color": "red", "value": 100}]}}}
+      },
+      {
+        "id": 8,
+        "title": "Active Incidents",
+        "type": "table",
+        "gridPos": {"h": 8, "w": 24, "x": 0, "y": 24},
+        "targets": [
+          {"expr": "ALERTS{alertstate=\"firing\"}", "format": "table", "instant": true}
+        ]
+      }
+    ]
+  }
+}
